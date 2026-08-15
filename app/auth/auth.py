@@ -1,7 +1,9 @@
-from fastapi import APIRouter, HTTPException, Form
+from fastapi import APIRouter, HTTPException, Form, Depends
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
 from sqlalchemy.exc import SQLAlchemyError
+from app.auth.security import create_access_token
 
 from app.database import SessionLocal
 from app.models.user import User
@@ -76,16 +78,17 @@ def register(
 # LOGIN
 @router.post("/login")
 def login(
-    email: str = Form(...),
-    password: str = Form(...)
+    form_data: OAuth2PasswordRequestForm = Depends()
 ):
 
     db: Session = SessionLocal()
 
     try:
 
+        # OAuth2 uses "username" as the login field.
+        # In our application, the username is the user's email.
         user = db.query(User).filter(
-            User.email == email
+            User.email == form_data.username
         ).first()
 
         if not user:
@@ -95,8 +98,9 @@ def login(
                 detail="Invalid email or password"
             )
 
+        # Check password
         valid_password = pwd_context.verify(
-            password,
+            form_data.password,
             user.password_hash
         )
 
@@ -107,18 +111,27 @@ def login(
                 detail="Invalid email or password"
             )
 
-        return {
-            "message": "Login successful",
-            "user": {
-                "id": user.id,
-                "name": user.name,
-                "email": user.email
+        # Create JWT access token
+        access_token = create_access_token(
+            data={
+                "user_id": user.id
             }
+        )
+
+        return {
+            "access_token": access_token,
+            "token_type": "bearer"
         }
 
     except SQLAlchemyError as e:
+
+        db.rollback()
 
         raise HTTPException(
             status_code=500,
             detail=str(e)
         )
+
+    finally:
+
+        db.close()

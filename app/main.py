@@ -8,10 +8,13 @@ app = FastAPI(title="AI Sales Assistant API")
 from app.routers.products import router as product_router
 from app.routers.orders import router as order_router
 from app.auth.auth import router as auth_router
+from app.routers.ai import router as ai_router
+from app.models.conversation import Conversation
 
 app.include_router(product_router)
 app.include_router(order_router)
 app.include_router(auth_router)
+app.include_router(ai_router)
 
 
 # Database

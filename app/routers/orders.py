@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.order import OrderCreate
+from app.schemas.order import OrderCreate, OrderStatusUpdate
 from app.models.order import Order
 from app.models.product import Product
 from app.auth.dependencies import get_current_user
@@ -23,11 +23,21 @@ def create_order(
         Product.id == order.product_id
     ).first()
 
+
     if not product:
         raise HTTPException(
             status_code=404,
             detail="Product not found"
         )
+    
+    if product.stock_quantity < order.quantity:
+        raise HTTPException(
+        status_code=400,
+        detail="Insufficient stock"
+    )
+
+
+    product.stock_quantity -= order.quantity
 
     new_order = Order(
         user_id=current_user.id,
@@ -84,3 +94,35 @@ def get_single_order(
         )
 
     return order
+
+
+# UPDATE ORDER STATUS
+@router.put("/orders/{order_id}")
+def update_order_status(
+    order_id: int,
+    status_update: OrderStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+
+    order = db.query(Order).filter(
+        Order.id == order_id,
+        Order.user_id == current_user.id
+    ).first()
+
+    if not order:
+        raise HTTPException(
+            status_code=404,
+            detail="Order not found"
+        )
+
+    order.status = status_update.status
+
+    db.commit()
+
+    db.refresh(order)
+
+    return {
+        "message": "Order status updated successfully",
+        "order": order
+    }

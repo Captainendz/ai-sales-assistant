@@ -9,14 +9,5 @@ class OrderCreate(BaseModel):
     quantity: int
 
 
-class OrderResponse(BaseModel):
-    id: int
-    product_id: int
-    customer_name: str
-    phone: str
-    address: str
-    quantity: int
+class OrderStatusUpdate(BaseModel):
     status: str
-
-    class Config:
-        from_attributes = True
